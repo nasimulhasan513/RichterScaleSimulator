@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <!-- SEO: Primary Meta Tags -->
+    <title>Interactive Richter Scale Earthquake Simulator | SeismoSim</title>
+    <meta name="title" content="Interactive Richter Scale Earthquake Simulator | SeismoSim">
+    <meta name="description" content="Visualize earthquake magnitudes with SeismoSim. An interactive HTML5 Richter Scale simulator featuring real-time seismographs, building damage physics, and energy comparisons for STEM education.">
+    <meta name="keywords" content="earthquake simulator, richter scale visualizer, seismograph, magnitude simulation, stem education, physics simulation, interactive science tool, earthquake damage">
+    <meta name="author" content="SeismoSim">
+    <link rel="canonical" href="https://your-website.com/earthquake-simulator" />
+
+    <!-- SEO: Open Graph / Facebook -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://your-website.com/earthquake-simulator">
+    <meta property="og:title" content="SeismoSim - Interactive Earthquake Simulator">
+    <meta property="og:description" content="Experience the power of earthquakes safely. Adjust magnitudes, watch buildings shake, and learn about energy release in this interactive web tool.">
+    <meta property="og:image" content="https://your-website.com/assets/seismosim-preview.jpg">
+
+    <!-- SEO: Twitter -->
+    <meta property="twitter:card" content="summary_large_image">
+    <meta property="twitter:url" content="https://your-website.com/earthquake-simulator">
+    <meta property="twitter:title" content="SeismoSim - Interactive Earthquake Simulator">
+    <meta property="twitter:description" content="Experience the power of earthquakes safely. Adjust magnitudes, watch buildings shake, and learn about energy release in this interactive web tool.">
+    <meta property="twitter:image" content="https://your-website.com/assets/seismosim-preview.jpg">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;600;800&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            overflow: hidden; /* Prevent scroll bars during shake */
+        }
+
+        .mono-font {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* The Scene Container */
+        #simulation-scene {
+            position: relative;
+            overflow: hidden;
+            transition: background-color 0.5s;
+        }
+
+        /* Elements in the scene that will shake */
+        .shake-layer {
+            transform-origin: bottom center;
+            will-change: transform;
+        }
+
+        /* Buildings */
+        .building {
+            position: absolute;
+            bottom: 0;
+            background: #cbd5e1;
+            border: 2px solid #475569;
+            border-bottom: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            padding-bottom: 5px;
+            transition: background-color 0.3s;
+        }
+
+        .window-grid {
+            display: grid;
+            gap: 4px;
+            width: 80%;
+            margin-bottom: 10px;
+        }
+
+        .window {
+            background-color: #e2e8f0;
+            width: 100%;
+            aspect-ratio: 1;
+            border: 1px solid #94a3b8;
+        }
+
+        .window.lit {
+            background-color: #fef08a; /* Yellow light */
+            box-shadow: 0 0 5px #fef08a;
+        }
+
+        /* Ground */
+        .ground {
+            position: absolute;
+            bottom: 0;
+            left: -10%;
+            width: 120%;
+            height: 60px;
+            background: #3f3f46;
+            z-index: 10;
+        }
+
+        .ground-texture {
+            width: 100%;
+            height: 10px;
+            background: repeating-linear-gradient(
+                45deg,
+                #3f3f46,
+                #3f3f46 10px,
+                #27272a 10px,
+                #27272a 20px
+            );
+        }
+
+        /* Cracks overlay (initially hidden) */
+        .cracks {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            opacity: 0;
+            background-image: url('data:image/svg+xml;utf8,<svg width="200" height="200" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><path d="M100,0 L110,50 L90,80 L120,120 L80,150 L100,200" stroke="black" stroke-width="2" fill="none"/></svg>');
+            background-size: 150px;
+            transition: opacity 0.3s;
+        }
+
+        /* Range Input Styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 24px;
+            width: 24px;
+            border-radius: 50%;
+            background: #ef4444;
+            cursor: pointer;
+            margin-top: -10px;
+            box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.3);
+            transition: transform 0.1s;
+        }
+
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.1);
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #cbd5e1;
+            border-radius: 2px;
+        }
+
+        /* Toggle Switch */
+        .toggle-checkbox:checked {
+            right: 0;
+            border-color: #68D391;
+        }
+        .toggle-checkbox:checked + .toggle-label {
+            background-color: #68D391;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-white h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="p-4 bg-slate-800 border-b border-slate-700 flex justify-between items-center shrink-0 z-20 shadow-lg">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-red-600 rounded-lg flex items-center justify-center shadow-red-500/20 shadow-lg">
+                <i class="fa-solid fa-house-crack text-white text-xl"></i>
+            </div>
+            <div>
+                <h1 class="font-bold text-lg leading-tight">SeismoSim</h1>
+                <p class="text-xs text-slate-400">Interactive Richter Scale Visualizer</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2">
+            <span class="text-xs text-slate-400 hidden sm:inline">Sound</span>
+            <button id="mute-btn" aria-label="Toggle Sound" class="w-8 h-8 rounded-full bg-slate-700 hover:bg-slate-600 flex items-center justify-center transition-colors">
+                <i id="mute-icon" class="fa-solid fa-volume-xmark text-slate-400"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Visual Area -->
+    <main class="flex-1 relative flex flex-col lg:flex-row overflow-hidden">
+        
+        <!-- Scene (Left/Top) -->
+        <div id="simulation-scene" class="flex-1 bg-sky-200 relative min-h-[300px] lg:h-auto" role="img" aria-label="Earthquake simulation scene showing buildings">
+            <!-- Background Elements (Clouds, Sun) -->
+            <div id="sky" class="absolute inset-0 transition-colors duration-1000"></div>
+            <div class="absolute top-10 right-10 w-16 h-16 bg-yellow-400 rounded-full opacity-80 blur-sm shake-layer" style="animation-duration: 3s;"></div>
+            
+            <!-- Clouds -->
+            <div class="absolute top-20 left-10 text-white opacity-60 text-6xl shake-layer" data-speed="0.2"><i class="fa-solid fa-cloud"></i></div>
+            <div class="absolute top-32 left-1/2 text-white opacity-40 text-4xl shake-layer" data-speed="0.1"><i class="fa-solid fa-cloud"></i></div>
+
+            <!-- The City Layer -->
+            <div id="city-layer" class="shake-layer w-full h-full absolute top-0 left-0">
+                
+                <!-- Background City Silhouette -->
+                <div class="absolute bottom-[60px] left-0 w-full h-32 flex items-end justify-center gap-1 opacity-30 pointer-events-none">
+                    <div class="w-16 h-24 bg-slate-700"></div>
+                    <div class="w-10 h-16 bg-slate-700"></div>
+                    <div class="w-20 h-32 bg-slate-700"></div>
+                    <div class="w-14 h-20 bg-slate-700"></div>
+                    <div class="w-24 h-12 bg-slate-700"></div>
+                </div>
+
+                <!-- Main Buildings -->
+                <div class="absolute bottom-[60px] w-full flex justify-center items-end gap-4 sm:gap-12 px-4">
+                    
+                    <!-- Tree Left -->
+                    <div class="hidden sm:flex flex-col items-center relative" id="tree-1">
+                        <div class="w-16 h-16 bg-green-600 rounded-full relative z-10"></div>
+                        <div class="w-14 h-14 bg-green-500 rounded-full absolute top-2 -left-2 z-10"></div>
+                        <div class="w-14 h-14 bg-green-700 rounded-full absolute top-2 -right-2 z-10"></div>
+                        <div class="w-4 h-16 bg-amber-800 -mt-4"></div>
+                    </div>
+
+                    <!-- Small House -->
+                    <div class="building w-24 h-24 bg-orange-100 border-orange-200 relative" id="house">
+                        <!-- Roof -->
+                        <div class="absolute -top-12 left-[-12px] border-l-[48px] border-r-[48px] border-b-[48px] border-l-transparent border-r-transparent border-b-red-400 w-0 h-0"></div>
+                        <div class="window-grid !grid-cols-2 !gap-2 !w-3/4 !mb-4">
+                            <div class="window bg-blue-200"></div>
+                            <div class="window bg-blue-200"></div>
+                        </div>
+                        <div class="w-8 h-10 bg-amber-900 rounded-t-lg"></div>
+                    </div>
+
+                    <!-- Skyscraper -->
+                    <div class="building w-32 h-64 bg-slate-200 border-slate-400 relative" id="skyscraper">
+                        <div class="absolute top-0 w-full h-full cracks pointer-events-none"></div>
+                        <div class="w-full h-4 bg-red-500 absolute top-0 left-0 animate-pulse hidden" id="alarm-light"></div>
+                        <div class="window-grid !grid-cols-3" style="height: 90%; align-content: start; margin-top: 10px;">
+                            <!-- Windows generated by JS -->
+                        </div>
+                        <div class="w-12 h-8 bg-slate-600 border-t-4 border-slate-800"></div>
+                    </div>
+
+                    <!-- Office -->
+                    <div class="building w-28 h-40 bg-blue-100 border-blue-200 hidden sm:flex" id="office">
+                        <div class="window-grid !grid-cols-2 !gap-3 !w-3/4 !mb-auto !mt-4">
+                            <div class="window"></div>
+                            <div class="window"></div>
+                            <div class="window"></div>
+                            <div class="window"></div>
+                        </div>
+                        <div class="w-10 h-10 bg-slate-700"></div>
+                    </div>
+
+                </div>
+
+                <!-- Ground -->
+                <div class="ground flex items-start justify-center overflow-hidden">
+                    <div class="ground-texture"></div>
+                </div>
+            </div>
+            
+            <!-- Warning Overlay -->
+            <div id="warning-overlay" class="absolute inset-0 bg-red-500 mix-blend-overlay opacity-0 pointer-events-none transition-opacity duration-75"></div>
+            
+            <!-- Magnitude Overlay Text -->
+            <div class="absolute top-4 left-4 z-10">
+                <div class="bg-white/90 backdrop-blur text-slate-800 px-4 py-2 rounded shadow-lg border-l-4 border-green-500" id="mag-indicator-box">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Magnitude</span>
+                    <div class="text-4xl font-black mono-font" id="mag-display">0.0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Controls & Info (Right/Bottom) -->
+        <div class="w-full lg:w-[450px] bg-slate-800 border-l border-slate-700 flex flex-col shrink-0 z-30 shadow-2xl">
+            
+            <!-- Seismograph -->
+            <div class="h-32 bg-black relative border-b border-slate-700">
+                <canvas id="seismo-canvas" class="w-full h-full block" aria-label="Real-time seismograph graph" role="img"></canvas>
+                <div class="absolute top-2 left-2 text-green-500 text-xs mono-font animate-pulse">LIVE SEISMOGRAPH</div>
+                <div class="absolute inset-0 pointer-events-none bg-[linear-gradient(transparent_95%,rgba(0,255,0,0.1)_95%)] bg-[length:100%_20px]"></div>
+            </div>
+
+            <!-- Info Panel -->
+            <div class="flex-1 p-6 overflow-y-auto">
+                
+                <!-- Slider Control -->
+                <div class="mb-8">
+                    <div class="flex justify-between items-end mb-2">
+                        <label for="mag-slider" class="font-bold text-slate-200">Adjust Magnitude</label>
+                        <span id="class-label" class="text-xs font-bold px-2 py-1 rounded bg-slate-700 text-slate-300">MICRO</span>
+                    </div>
+                    
+                    <!-- Modified container with buttons -->
+                    <div class="flex items-center gap-4">
+                        <button id="btn-decrease" aria-label="Decrease Magnitude" class="w-8 h-8 rounded-full bg-slate-700 hover:bg-slate-600 text-white flex items-center justify-center shrink-0 transition-transform active:scale-90">
+                            <i class="fa-solid fa-minus"></i>
+                        </button>
+
+                        <div class="relative h-8 flex items-center flex-1">
+                            <input type="range" id="mag-slider" min="0" max="10" step="0.1" value="0" class="z-10" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0">
+                            <!-- Ticks -->
+                            <div class="absolute w-full flex justify-between text-[10px] text-slate-500 top-6 px-1 font-mono">
+                                <span>0</span><span>2</span><span>4</span><span>6</span><span>8</span><span>10</span>
+                            </div>
+                        </div>
+
+                        <button id="btn-increase" aria-label="Increase Magnitude" class="w-8 h-8 rounded-full bg-slate-700 hover:bg-slate-600 text-white flex items-center justify-center shrink-0 transition-transform active:scale-90">
+                            <i class="fa-solid fa-plus"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Details Grid -->
+                <div class="space-y-6">
+                    
+                    <!-- Description -->
+                    <section class="bg-slate-700/50 rounded-lg p-4 border border-slate-600">
+                        <h3 class="text-slate-400 text-xs font-bold uppercase mb-2">Effects & Description</h3>
+                        <p id="desc-text" class="text-sm text-slate-200 leading-relaxed">Micro earthquakes are not felt. They are recorded by seismographs only.</p>
+                    </section>
+
+                    <!-- Stats -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="bg-slate-700/30 rounded p-3 border border-slate-600/50">
+                            <h4 class="text-xs text-slate-400 mb-1">Estimated Frequency</h4>
+                            <div id="freq-text" class="text-sm font-semibold text-slate-200">8,000 per day</div>
+                        </div>
+                        <div class="bg-slate-700/30 rounded p-3 border border-slate-600/50">
+                            <h4 class="text-xs text-slate-400 mb-1">Energy Equivalent</h4>
+                            <div id="energy-text" class="text-sm font-semibold text-slate-200 text-wrap break-words">630 kg TNT</div>
+                        </div>
+                    </div>
+
+                    <!-- Comparison Visualization -->
+                    <div>
+                         <h3 class="text-slate-400 text-xs font-bold uppercase mb-2">Energy Comparison</h3>
+                         <div class="w-full bg-slate-700 h-2 rounded-full overflow-hidden" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
+                             <div id="energy-bar" class="h-full bg-gradient-to-r from-green-400 to-red-500 w-0 transition-all duration-300"></div>
+                         </div>
+                         <div class="mt-2 text-xs text-slate-500 text-right" id="tnt-equiv">Level: Negligible</div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        // --- Configuration ---
+        const state = {
+            magnitude: 0.0,
+            isMuted: true,
+            shakeAmplitude: 0,
+            baseY: 0
+        };
+
+        // --- DOM Elements ---
+        const slider = document.getElementById('mag-slider');
+        const magDisplay = document.getElementById('mag-display');
+        const descText = document.getElementById('desc-text');
+        const freqText = document.getElementById('freq-text');
+        const energyText = document.getElementById('energy-text');
+        const classLabel = document.getElementById('class-label');
+        const energyBar = document.getElementById('energy-bar');
+        const tntEquiv = document.getElementById('tnt-equiv');
+        const magIndicatorBox = document.getElementById('mag-indicator-box');
+        
+        // Button Elements
+        const btnDecrease = document.getElementById('btn-decrease');
+        const btnIncrease = document.getElementById('btn-increase');
+
+        // Scene Elements
+        const shakeLayers = document.querySelectorAll('.shake-layer');
+        const warningOverlay = document.getElementById('warning-overlay');
+        const alarmLight = document.getElementById('alarm-light');
+        const sky = document.getElementById('simulation-scene'); // actually changing container bg
+        const cracks = document.querySelectorAll('.cracks');
+        const skyscraperWindows = document.querySelector('#skyscraper .window-grid');
+
+        // --- Audio Context (Simple Oscillator for Rumble) ---
+        let audioCtx;
+        let oscillator;
+        let gainNode;
+        
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                oscillator = audioCtx.createOscillator();
+                gainNode = audioCtx.createGain();
+                
+                // Low frequency rumble
+                oscillator.type = 'sawtooth'; 
+                oscillator.frequency.setValueAtTime(40, audioCtx.currentTime);
+                
+                // Lowpass filter to make it sound like deep earth movement
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = 150;
+
+                oscillator.connect(filter);
+                filter.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                
+                oscillator.start();
+                gainNode.gain.value = 0; // Start silent
+            }
+        }
+
+        document.getElementById('mute-btn').addEventListener('click', () => {
+            state.isMuted = !state.isMuted;
+            const icon = document.getElementById('mute-icon');
+            if (state.isMuted) {
+                icon.classList.remove('fa-volume-high', 'text-white');
+                icon.classList.add('fa-volume-xmark', 'text-slate-400');
+                if (gainNode) gainNode.gain.setTargetAtTime(0, audioCtx.currentTime, 0.1);
+            } else {
+                initAudio();
+                if(audioCtx.state === 'suspended') audioCtx.resume();
+                icon.classList.remove('fa-volume-xmark', 'text-slate-400');
+                icon.classList.add('fa-volume-high', 'text-white');
+                updateAudio();
+            }
+        });
+
+        // --- Data: Richter Scale Info ---
+        const scaleData = [
+            { min: 0, max: 1.9, class: 'MICRO', color: 'bg-slate-500', border: 'border-slate-500', desc: "Microearthquakes, not felt.", freq: "8,000 per day", tnt: "Small Blast" },
+            { min: 2.0, max: 2.9, class: 'MINOR', color: 'bg-green-500', border: 'border-green-500', desc: "Generally not felt, but recorded.", freq: "1,000 per day", tnt: "Large Construction Blast" },
+            { min: 3.0, max: 3.9, class: 'MINOR', color: 'bg-green-600', border: 'border-green-600', desc: "Often felt, but rarely causes damage.", freq: "49,000 per year", tnt: "Large Quarry Blast" },
+            { min: 4.0, max: 4.9, class: 'LIGHT', color: 'bg-yellow-500', border: 'border-yellow-500', desc: "Noticeable shaking of indoor items, rattling noises. Significant damage unlikely.", freq: "6,200 per year", tnt: "Average Tornado" },
+            { min: 5.0, max: 5.9, class: 'MODERATE', color: 'bg-orange-500', border: 'border-orange-500', desc: "Can cause major damage to poorly constructed buildings. At most slight damage to well-designed buildings.", freq: "800 per year", tnt: "Atomic Bomb (Little Boy)" },
+            { min: 6.0, max: 6.9, class: 'STRONG', color: 'bg-red-500', border: 'border-red-500', desc: "Can be destructive in areas up to 160 kilometers (100 mi) across in populated areas.", freq: "120 per year", tnt: "Hydrogen Bomb" },
+            { min: 7.0, max: 7.9, class: 'MAJOR', color: 'bg-red-600', border: 'border-red-600', desc: "Major earthquake. Can cause serious damage over larger areas.", freq: "18 per year", tnt: "Largest Nuclear Test (Tsar Bomba)" },
+            { min: 8.0, max: 8.9, class: 'GREAT', color: 'bg-fuchsia-600', border: 'border-fuchsia-600', desc: "Great earthquake. Can cause serious damage in areas several hundred kilometers across.", freq: "1 per year", tnt: "Mount St. Helens Eruption" },
+            { min: 9.0, max: 10.0, class: 'EXTREME', color: 'bg-purple-900', border: 'border-purple-900', desc: "Great earthquake. Devastating damage across huge areas.", freq: "1 per 20 years", tnt: "Krakatoa Eruption / Annual US Energy Use" }
+        ];
+
+        // --- Setup Windows ---
+        function generateWindows() {
+            skyscraperWindows.innerHTML = '';
+            for(let i=0; i<36; i++) {
+                const win = document.createElement('div');
+                win.className = 'window';
+                // Randomly light some windows
+                if(Math.random() > 0.3) win.classList.add('lit');
+                skyscraperWindows.appendChild(win);
+            }
+        }
+        generateWindows();
+
+        // --- Physics / Animation Loop ---
+        
+        function updateState(mag) {
+            state.magnitude = parseFloat(mag);
+            magDisplay.innerText = state.magnitude.toFixed(1);
+            
+            // Determine Class & Info
+            const info = scaleData.find(d => state.magnitude >= d.min && state.magnitude <= d.max) || scaleData[scaleData.length-1];
+            
+            // Update UI Text
+            classLabel.innerText = info.class;
+            classLabel.className = `text-xs font-bold px-2 py-1 rounded text-white transition-colors ${info.color}`;
+            descText.innerText = info.desc;
+            freqText.innerText = info.freq;
+            
+            // Update Border Color of Mag Box
+            magIndicatorBox.className = `bg-white/90 backdrop-blur text-slate-800 px-4 py-2 rounded shadow-lg border-l-4 ${info.border}`;
+
+            // Calculate Energy (Joule approximation logic for display)
+            // E = 10^(1.5*M + 4.8)
+            const joules = Math.pow(10, (1.5 * state.magnitude) + 4.8);
+            let energyString = "";
+            if (joules > 1e15) energyString = (joules / 1e15).toFixed(2) + " PetaJoules";
+            else if (joules > 1e12) energyString = (joules / 1e12).toFixed(2) + " TeraJoules";
+            else if (joules > 1e9) energyString = (joules / 1e9).toFixed(2) + " GigaJoules";
+            else if (joules > 1e6) energyString = (joules / 1e6).toFixed(2) + " MegaJoules";
+            else energyString = joules.toFixed(0) + " Joules";
+            
+            energyText.innerText = energyString;
+            tntEquiv.innerText = `Equiv: ${info.tnt}`;
+
+            // Energy Bar Width (Log scale visualization 0-10)
+            const percentage = (state.magnitude / 10) * 100;
+            energyBar.style.width = `${percentage}%`;
+            
+            // Accessibility: Update range input label/value if needed (ARIA)
+            slider.setAttribute('aria-valuenow', state.magnitude);
+
+            // Shake Amplitude (Logarithmic feel)
+            // Below 2: 0
+            // 2-4: slight
+            // 4-6: moderate
+            // 6-8: violent
+            // 8+: extreme
+            if (state.magnitude < 1.5) {
+                state.shakeAmplitude = 0;
+            } else {
+                // Use power function to simulate exponential growth of shaking intensity
+                state.shakeAmplitude = Math.pow(2.5, state.magnitude - 2) * 0.2; 
+            }
+
+            updateVisuals();
+            updateAudio();
+        }
+
+        function updateVisuals() {
+            // Sky color darker on high magnitude (dramatic effect)
+            if (state.magnitude > 6.5) {
+                sky.classList.remove('bg-sky-200');
+                sky.classList.add('bg-slate-400');
+            } else {
+                sky.classList.add('bg-sky-200');
+                sky.classList.remove('bg-slate-400');
+            }
+
+            // Cracks appear > 7.0
+            const crackOpacity = state.magnitude > 6.5 ? Math.min((state.magnitude - 6.5) / 2, 1) : 0;
+            document.querySelectorAll('.cracks').forEach(c => c.style.opacity = crackOpacity);
+
+            // Alarm > 7.5
+            if(state.magnitude > 7.5) {
+                alarmLight.classList.remove('hidden');
+            } else {
+                alarmLight.classList.add('hidden');
+            }
+            
+            // Warning overlay flash speed/opacity
+            if(state.magnitude > 5.0) {
+                warningOverlay.style.opacity = (Math.random() * (state.magnitude - 5) * 0.05).toString();
+            } else {
+                warningOverlay.style.opacity = 0;
+            }
+
+            // Windows turn off (power outage) > 8.0
+            if (state.magnitude > 8.0) {
+                document.querySelectorAll('.window.lit').forEach(w => w.classList.remove('lit'));
+            } else if (state.magnitude < 5.0) {
+                // Restore some lights if we go back down (simplified)
+                // Ideally we'd remember which were lit, but random is fine for sim
+                document.querySelectorAll('.window:not(.lit)').forEach(w => {
+                   if(Math.random() > 0.95) w.classList.add('lit');
+                });
+            }
+        }
+
+        function updateAudio() {
+            if(!state.isMuted && gainNode) {
+                // Map magnitude to volume and frequency modulation
+                if(state.magnitude < 2) {
+                    gainNode.gain.setTargetAtTime(0, audioCtx.currentTime, 0.1);
+                } else {
+                    const volume = Math.min((state.magnitude - 2) / 8, 1) * 0.5; // Max vol 0.5
+                    gainNode.gain.setTargetAtTime(volume, audioCtx.currentTime, 0.1);
+                    
+                    // Modulate frequency slightly for "chaos"
+                    oscillator.frequency.setTargetAtTime(40 + (state.magnitude * 5), audioCtx.currentTime, 0.1);
+                }
+            }
+        }
+
+        // --- Animation Loop for Shaking ---
+        let time = 0;
+        function animate() {
+            requestAnimationFrame(animate);
+            time += 0.1;
+
+            // Apply shake to layers
+            if (state.shakeAmplitude > 0) {
+                const shakeX = (Math.random() - 0.5) * state.shakeAmplitude;
+                const shakeY = (Math.random() - 0.5) * state.shakeAmplitude;
+                const rotate = (Math.random() - 0.5) * (state.shakeAmplitude * 0.1);
+                
+                // City layer shakes
+                document.getElementById('city-layer').style.transform = `translate(${shakeX}px, ${shakeY}px) rotate(${rotate}deg)`;
+                
+                // Individual buildings can have slight parallax or skew for "wobbly" effect at high mag
+                if (state.magnitude > 7) {
+                     const skew = (Math.random() - 0.5) * (state.magnitude - 6);
+                     document.getElementById('skyscraper').style.transform = `skewX(${skew}deg)`;
+                } else {
+                     document.getElementById('skyscraper').style.transform = `none`;
+                }
+
+            } else {
+                document.getElementById('city-layer').style.transform = 'none';
+                document.getElementById('skyscraper').style.transform = `none`;
+            }
+        }
+        animate();
+
+
+        // --- Seismograph Canvas ---
+        const canvas = document.getElementById('seismo-canvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Handle resize
+        let width, height;
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            width = canvas.width;
+            height = canvas.height;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        const dataPoints = [];
+        const maxPoints = 200; // Keep track of history
+        let xOffset = 0;
+
+        function drawSeismograph() {
+            requestAnimationFrame(drawSeismograph);
+
+            // 1. Generate new point
+            let amplitude = 0;
+            
+            if (state.magnitude > 0) {
+                // Base noise
+                amplitude = (Math.random() - 0.5) * (state.magnitude * 0.5); 
+                
+                // Add large spikes occasionally based on magnitude
+                if (Math.random() < (state.magnitude / 20)) {
+                    amplitude *= 5;
+                }
+                
+                // Scale for canvas
+                // Logarithmic visual scaling so 8.0 fills screen, 2.0 is tiny
+                const visualScale = Math.pow(1.8, state.magnitude) * 0.5; 
+                amplitude *= visualScale;
+            }
+
+            // Push to array
+            dataPoints.push(amplitude);
+            if(dataPoints.length > width) dataPoints.shift(); // Scroll
+
+            // 2. Draw
+            ctx.fillStyle = 'black';
+            ctx.fillRect(0, 0, width, height);
+
+            // Grid lines
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, height/2);
+            ctx.lineTo(width, height/2);
+            ctx.stroke();
+
+            // Wave
+            ctx.strokeStyle = '#4ade80'; // Green
+            ctx.lineWidth = 2;
+            
+            // If high magnitude, line turns red/orange
+            if (state.magnitude > 6) ctx.strokeStyle = '#ef4444';
+            else if (state.magnitude > 4) ctx.strokeStyle = '#facc15';
+
+            ctx.beginPath();
+            
+            // Draw points
+            for (let i = 0; i < dataPoints.length; i++) {
+                const x = i;
+                const y = (height / 2) + dataPoints[i];
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            
+            ctx.stroke();
+
+            // "Needle" indicator
+            ctx.fillStyle = 'red';
+            const lastY = (height / 2) + dataPoints[dataPoints.length - 1];
+            ctx.beginPath();
+            ctx.arc(dataPoints.length - 1, lastY, 3, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        drawSeismograph();
+
+
+        // --- Events ---
+        slider.addEventListener('input', (e) => {
+            updateState(e.target.value);
+        });
+
+        // Add button event listeners
+        btnDecrease.addEventListener('click', () => {
+            let currentVal = parseFloat(slider.value);
+            let newVal = Math.max(0, currentVal - 0.1);
+            slider.value = newVal;
+            updateState(newVal);
+        });
+
+        btnIncrease.addEventListener('click', () => {
+            let currentVal = parseFloat(slider.value);
+            let newVal = Math.min(10, currentVal + 0.1);
+            slider.value = newVal;
+            updateState(newVal);
+        });
+
+        // Initial state
+        updateState(0);
+
+    </script>
+</body>
+</html>
